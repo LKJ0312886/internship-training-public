@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>财报智能分析与风险预警系统</title>
+<style>
+body { font-family: "Microsoft YaHei", sans-serif; margin: 20px; background: #f5f5f5; }
+.header { background: #2c3e50; color: white; padding: 15px 20px; border-radius: 8px; }
+.header h1 { margin: 0 0 10px 0; font-size: 20px; }
+.role-switch button { padding: 8px 16px; margin-right: 8px; cursor: pointer; border: none; border-radius: 4px; background: #34495e; color: white; }
+.role-switch button.active { background: #3498db; }
+.card { background: white; padding: 15px 20px; margin: 12px 0; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+.card h2 { margin-top: 0; color: #2c3e50; font-size: 16px; }
+.card h3 { color: #2c3e50; font-size: 15px; margin: 12px 0 6px; }
+input[type=text] { padding: 8px; border: 1px solid #ddd; border-radius: 4px; }
+.btn { background: #3498db; color: white; padding: 8px 18px; border: none; border-radius: 4px; cursor: pointer; }
+.btn:hover { background: #2980b9; }
+.btn:disabled { background: #95a5a6; cursor: not-allowed; }
+.btn-stop { background: #e67e22; }
+.btn-stop:hover { background: #d35400; }
+.btn-sm { background: #3498db; color: white; padding: 4px 10px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; margin: 2px; }
+.btn-sm:hover { background: #2980b9; }
+.metrics { margin: 4px 0; }
+.metric { display: inline-block; margin: 4px 6px 4px 0; padding: 6px 12px; background: #ecf0f1; border-radius: 4px; font-size: 14px; }
+.warn-card { border-left: 3px solid #c0392b; background: #fdf6f6; padding: 8px 10px; margin: 6px 0; border-radius: 4px; }
+.lv { display: inline-block; color: #fff; font-size: 12px; padding: 1px 9px; border-radius: 10px; margin-right: 8px; vertical-align: middle; }
+.wt { display: inline; font-weight: 600; }
+.wm { font-size: 12px; color: #7f8c8d; margin-top: 4px; }
+.warning { color: #c0392b; margin: 4px 0; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 14px; }
+td, th { border: 1px solid #ddd; padding: 6px 8px; text-align: left; }
+th { background: #ecf0f1; }
+.hidden { display: none; }
+.note { color: #7f8c8d; font-size: 13px; }
+/* markdown 报告 */
+.md-report { line-height: 1.75; font-size: 14px; }
+.md-report h2 { color:#2c3e50; margin:16px 0 6px; font-size:18px; border-bottom:1px solid #eee; padding-bottom:4px; }
+.md-report h3 { color:#2c3e50; margin:14px 0 4px; font-size:15px; }
+.md-report h4 { color:#34495e; margin:10px 0 4px; font-size:14px; }
+.md-report p { margin:6px 0; }
+.md-report ul, .md-report ol { margin:6px 0 6px 22px; }
+.md-report li { margin:3px 0; }
+.md-report blockquote { border-left:3px solid #bdc3c7; color:#555; margin:6px 0; padding:2px 10px; background:#fafafa; }
+.md-report code { background:#f0f0f0; padding:1px 5px; border-radius:3px; font-size:13px; }
+.md-report strong { color:#2c3e50; }
+/* 进度条 */
+.stages { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; }
+.stage { padding:4px 10px; border-radius:12px; font-size:13px; }
+.stage.pend { background:#ecf0f1; color:#95a5a6; }
+.stage.done { background:#27ae60; color:#fff; }
+.stage.cur { background:#3498db; color:#fff; }
+.pbar-bg { background:#ecf0f1; border-radius:8px; height:10px; margin:8px 0; overflow:hidden; }
+.pbar-fill { background:#3498db; height:100%; transition:width .3s; }
+.step-log { font-size:13px; color:#555; margin-top:6px; }
+.step-line { margin:2px 0; }
+.retry-badge { display:inline-block; background:#e67e22; color:#fff; font-size:12px; padding:2px 8px; border-radius:10px; margin-left:8px; }
+.stats-tbl th { width:30%; }
+/* 登录模态框 */
+.modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.5); display:flex; align-items:center; justify-content:center; z-index:1000; }
+.modal { background:white; padding:24px 32px; border-radius:8px; box-shadow:0 4px 12px rgba(0,0,0,.2); width:320px; }
+.modal h2 { margin:0 0 16px; color:#2c3e50; }
+.modal input { width:100%; padding:10px; margin:8px 0; border:1px solid #ddd; border-radius:4px; box-sizing:border-box; }
+.modal-btns { display:flex; gap:8px; margin-top:16px; }
+.modal-btns button { flex:1; }
+.login-error { color:#c0392b; min-height:20px; margin:6px 0 0; font-size:13px; }
+.header-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+
+/* === 2026 Dashboard layout === */
+:root { --navy:#17324d; --navy-2:#214b70; --blue:#2f80ed; --bg:#f3f6fa; --line:#dfe7ef; --text:#1f2937; --muted:#6b7a89; --green:#27ae60; --orange:#f2994a; --red:#d64545; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); }
+.app-shell { min-height:100vh; }
+.sidebar { position:fixed; inset:0 auto 0 0; width:248px; background:linear-gradient(180deg,var(--navy),#102538); color:#fff; padding:22px 16px; display:flex; flex-direction:column; z-index:50; box-shadow:4px 0 18px rgba(16,37,56,.12); }
+.brand { padding:0 10px 20px; border-bottom:1px solid rgba(255,255,255,.13); }
+.brand-title { font-size:18px; font-weight:700; line-height:1.4; }
+.brand-sub { margin-top:6px; color:#a9c1d5; font-size:12px; }
+.role-switch { display:flex; gap:6px; padding:16px 6px 8px; }
+.role-switch button { flex:1; margin:0; font-size:12px; background:rgba(255,255,255,.08); }
+.role-switch button.active { background:var(--blue); }
+.nav-group { margin-top:10px; }
+.nav-label { padding:8px 12px; color:#8eacc3; font-size:11px; letter-spacing:1px; }
+.nav-btn { width:100%; border:0; background:transparent; color:#cbd9e5; text-align:left; padding:11px 14px; margin:3px 0; border-radius:8px; cursor:pointer; font-size:14px; transition:.2s; }
+.nav-btn:hover { background:rgba(255,255,255,.08); color:#fff; }
+.nav-btn.active { background:var(--blue); color:#fff; box-shadow:0 5px 14px rgba(47,128,237,.25); }
+.sidebar-bottom { margin-top:auto; padding:14px 6px 0; border-top:1px solid rgba(255,255,255,.13); }
+.sidebar-bottom .btn { width:100%; background:rgba(255,255,255,.1); }
+.main-shell { margin-left:248px; min-height:100vh; }
+.header { position:sticky; top:0; z-index:30; background:rgba(255,255,255,.94); color:var(--text); padding:16px 28px; border-radius:0; border-bottom:1px solid var(--line); backdrop-filter:blur(10px); }
+.header h1 { margin:0; font-size:19px; }
+.page-content { padding:24px 28px 40px; max-width:1500px; margin:0 auto; }
+.page-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:18px; }
+.page-heading h2 { margin:0; font-size:24px; color:var(--navy); }
+.page-heading p { margin:6px 0 0; color:var(--muted); }
+.page-panel.hidden { display:none; }
+.card { border:1px solid #e8eef4; box-shadow:0 8px 24px rgba(31,50,70,.06); border-radius:12px; margin:14px 0; padding:20px 22px; }
+.card h2 { font-size:18px; }
+.upload-zone { border:1px dashed #9cb8d0; background:#f8fbfe; border-radius:12px; padding:20px; }
+.upload-grid { display:grid; grid-template-columns:minmax(220px,1fr) minmax(280px,2fr); gap:12px; align-items:center; }
+.upload-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+.upload-actions .btn { min-width:120px; }
+.workflow-steps { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin:16px 0 20px; }
+.workflow-step { position:relative; min-height:72px; padding:12px 10px 10px 46px; border:1px solid var(--line); border-radius:10px; background:#fff; color:#83909c; }
+.workflow-step .step-number { position:absolute; left:12px; top:15px; width:25px; height:25px; line-height:25px; text-align:center; border-radius:50%; background:#e9eff5; font-weight:700; }
+.workflow-step strong { display:block; font-size:14px; color:inherit; }
+.workflow-step small { display:block; margin-top:4px; font-size:11px; }
+.workflow-step.active { border-color:var(--blue); background:#edf5ff; color:var(--blue); }
+.workflow-step.active .step-number { background:var(--blue); color:#fff; }
+.workflow-step.done { border-color:#b9dfc8; background:#f0faf4; color:var(--green); }
+.workflow-step.done .step-number { background:var(--green); color:#fff; }
+.report-tabs { display:flex; gap:6px; flex-wrap:wrap; border-bottom:1px solid var(--line); margin:0 -4px 18px; padding:0 4px; }
+.report-tab-btn { border:0; background:transparent; padding:11px 18px; color:var(--muted); cursor:pointer; border-bottom:3px solid transparent; font-weight:600; }
+.report-tab-btn.active { color:var(--blue); border-bottom-color:var(--blue); }
+.report-tab { min-height:120px; }
+.result-summary { display:grid; grid-template-columns:2fr 1fr 1fr; gap:12px; }
+.summary-card { padding:16px; border-radius:10px; background:#f7f9fc; border:1px solid var(--line); }
+.summary-card .summary-label { font-size:12px; color:var(--muted); }
+.summary-card .summary-value { margin-top:6px; font-size:18px; font-weight:700; color:var(--navy); }
+.admin-toolbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+
+/* Embedded DeepSeek chat */
+.chat-card { padding:0; overflow:hidden; }
+.chat-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:16px 18px; border-bottom:1px solid var(--line); background:#f8fbfe; }
+.chat-toolbar label { font-size:13px; color:var(--muted); }
+.chat-toolbar select { min-width:180px; padding:8px 10px; border:1px solid var(--line); border-radius:7px; background:#fff; }
+.chat-usage { margin-left:auto; font-size:12px; color:var(--muted); }
+.chat-usage-detail { width:100%; padding:0 18px 12px; background:#f8fbfe; }
+.chat-usage-detail table { margin:0; background:#fff; font-size:12px; }
+.chat-messages { min-height:390px; max-height:58vh; overflow-y:auto; padding:22px; background:linear-gradient(180deg,#f9fbfd,#f4f7fa); }
+.chat-empty { max-width:620px; margin:90px auto 0; text-align:center; color:var(--muted); }
+.chat-empty strong { display:block; color:var(--navy); font-size:18px; margin-bottom:8px; }
+.chat-message { display:flex; margin:12px 0; }
+.chat-message.user { justify-content:flex-end; }
+.chat-bubble { max-width:min(780px,82%); padding:12px 15px; border-radius:13px; line-height:1.65; box-shadow:0 3px 12px rgba(31,50,70,.07); }
+.chat-message.user .chat-bubble { color:#fff; background:var(--blue); border-bottom-right-radius:4px; white-space:pre-wrap; }
+.chat-message.assistant .chat-bubble { background:#fff; border:1px solid var(--line); border-bottom-left-radius:4px; }
+.chat-message.assistant .md-report { font-size:14px; }
+.chat-composer { display:grid; grid-template-columns:1fr auto; gap:10px; padding:14px 18px; border-top:1px solid var(--line); background:#fff; }
+.chat-composer textarea { width:100%; min-height:68px; max-height:160px; resize:vertical; padding:11px 12px; border:1px solid #cfd9e3; border-radius:9px; font-family:inherit; line-height:1.5; }
+.chat-actions { display:flex; flex-direction:column; gap:7px; min-width:94px; }
+.chat-actions .btn { height:31px; padding:5px 12px; }
+.chat-quota-panel { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:12px 18px; border-top:1px solid var(--line); background:#fff8e8; }
+.chat-quota-panel input { padding:8px 10px; border:1px solid #e2c98f; border-radius:7px; }
+.chat-quota-panel input[type=number] { width:92px; }
+.chat-quota-panel input[type=text] { flex:1; min-width:220px; }
+.quota-status-pending { color:#e67e22; font-weight:600; }
+.quota-status-approved { color:#27ae60; font-weight:600; }
+.quota-status-rejected { color:#c0392b; font-weight:600; }
+.chat-thinking { color:var(--muted); font-size:13px; }
+.chat-thinking::after { content:'...'; animation:chatDots 1.2s infinite; }
+@keyframes chatDots { 0%{opacity:.25} 50%{opacity:1} 100%{opacity:.25} }
+@media (max-width:900px) {
+  .sidebar { position:static; width:100%; min-height:auto; }
+  .app-shell { display:block; }
+  .main-shell { margin-left:0; }
+  .workflow-steps { grid-template-columns:1fr; }
+  .upload-grid,.result-summary { grid-template-columns:1fr; }
+  .page-content { padding:16px; }
+}
+</style>
+</head>
+<body>
+<!-- 登录模态框 -->
+<div id="login-modal" class="modal-overlay">
+  <div class="modal">
+    <h2>系统登录</h2>
+    <input type="text" id="login-username" placeholder="用户名（admin 或 user）">
+    <input type="password" id="login-password" placeholder="密码">
+    <p id="login-error" class="login-error"></p>
+    <div class="modal-btns">
+      <button class="btn" onclick="doLogin()">登录</button>
+      <button class="btn" style="background:#27ae60;" onclick="doRegister()">注册普通用户</button>
+    </div>
+  </div>
+</div>
+<div id="app-shell" class="app-shell hidden">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-title">财报智能分析平台</div>
+      <div class="brand-sub">Multi-Agent Financial Intelligence</div>
+    </div>
+    <div class="role-switch">
+      <button id="btn-user" class="active" onclick="switchRole('user')">普通用户</button>
+      <button id="btn-admin" onclick="switchRole('admin')">管理员</button>
+    </div>
+    <div id="user-nav" class="nav-group">
+      <div class="nav-label">用户功能</div>
+      <button class="nav-btn active" data-panel="user-analysis-panel" onclick="navigatePanel('user-analysis-panel',this)">新建财报分析</button>
+      <button class="nav-btn" data-panel="user-chat-panel" onclick="navigatePanel('user-chat-panel',this);loadChatPanel('user')">DeepSeek 问答</button>
+      <button class="nav-btn" data-panel="user-history-panel" onclick="navigatePanel('user-history-panel',this);loadHistory()">分析历史</button>
+      <button class="nav-btn" data-panel="user-service-panel" onclick="navigatePanel('user-service-panel',this);loadUserBalanceStatus()">服务状态</button>
+    </div>
+    <div id="admin-nav" class="nav-group hidden">
+      <div class="nav-label">管理员功能</div>
+      <button class="nav-btn active" data-panel="admin-users-panel" onclick="navigatePanel('admin-users-panel',this);loadManagedUsers()">用户管理</button>
+      <button class="nav-btn" data-panel="admin-chat-panel" onclick="navigatePanel('admin-chat-panel',this);loadChatPanel('admin')">管理智能助手</button>
+      <button class="nav-btn" data-panel="admin-monitor-panel" onclick="navigatePanel('admin-monitor-panel',this);loadAdminOverview()">系统监控与状态</button>
+      <button class="nav-btn" data-panel="admin-trace-panel" onclick="navigatePanel('admin-trace-panel',this);loadHistoryForTrace()">执行轨迹</button>
+    </div>
+    <div class="sidebar-bottom">
+      <button id="btn-logout" class="btn hidden" onclick="logout()">退出登录</button>
+    </div>
+  </aside>
+
+  <main class="main-shell">
+    <div class="header"><h1>上市公司财报智能分析与风险预警多智能体系统</h1></div>
+    <div class="page-content">
+      <div id="user-view">
+        <section id="user-analysis-panel" class="page-panel">
+          <div class="page-heading">
+            <div><h2>新建财报分析</h2><p>按步骤完成文件上传、OCR 识别、人工校正和多智能体分析。</p></div>
+          </div>
+          <div id="workflow-stepper" class="workflow-steps">
+            <div class="workflow-step active" data-step="1"><span class="step-number">1</span><strong>上传文件</strong><small>选择 PDF 或图片</small></div>
+            <div class="workflow-step" data-step="2"><span class="step-number">2</span><strong>OCR 识别</strong><small>提取三大财务报表</small></div>
+            <div class="workflow-step" data-step="3"><span class="step-number">3</span><strong>人工校正</strong><small>核对识别字段</small></div>
+            <div class="workflow-step" data-step="4"><span class="step-number">4</span><strong>智能分析</strong><small>多智能体协作</small></div>
+            <div class="workflow-step" data-step="5"><span class="step-number">5</span><strong>查看报告</strong><small>指标、预警与结论</small></div>
+          </div>
+          <div class="card upload-zone">
+            <h2>第一步：上传财报</h2>
+            <p class="note">支持 PDF、PNG、JPG、JPEG、BMP、WEBP，单个文件最大 30 MB。也可不上传文件，直接使用默认数据集。</p>
+            <div class="upload-grid">
+              <input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg,.bmp,.webp">
+              <input type="text" id="question" placeholder="分析问题，如：分析贵州茅台2023年财务风险" style="width:100%">
+            </div>
+            <div class="upload-actions">
+              <button class="btn" id="btn-ocr" onclick="ocrExtract()">开始 OCR 识别</button>
+              <button class="btn" id="btn-analyze" onclick="analyze()">使用默认数据分析</button>
+              <button class="btn btn-stop" id="btn-stop" onclick="stopAnalysis()" disabled>暂停分析</button>
+            </div>
+          </div>
+          <div id="ocr-panel" class="card hidden">
+            <h2>第三步：人工校正</h2>
+            <p class="note" id="ocr-status">正在识别...</p>
+            <div id="ocr-tables"></div>
+            <button class="btn" id="btn-confirm" onclick="confirmAnalyze()" disabled>确认校正并分析</button>
+          </div>
+          <div id="result" class="card hidden">
+            <h2>第五步：分析报告</h2>
+            <div class="report-tabs">
+              <button class="report-tab-btn active" data-tab="overview" onclick="showReportTab('overview',this)">报告概览</button>
+              <button class="report-tab-btn" data-tab="metrics" onclick="showReportTab('metrics',this)">财务指标</button>
+              <button class="report-tab-btn" data-tab="warnings" onclick="showReportTab('warnings',this)">风险预警</button>
+              <button class="report-tab-btn" data-tab="report" onclick="showReportTab('report',this)">完整报告</button>
+            </div>
+            <div id="report-tab-overview" class="report-tab"><div id="m-overview"></div></div>
+            <div id="report-tab-metrics" class="report-tab hidden"><div id="m-metrics"></div></div>
+            <div id="report-tab-warnings" class="report-tab hidden"><div id="m-warnings"></div></div>
+            <div id="report-tab-report" class="report-tab hidden"><div id="m-report"></div></div>
+          </div>
+        </section>
+        <section id="user-history-panel" class="page-panel hidden">
+          <div class="page-heading"><div><h2>分析历史</h2><p>查看个人历史报告、核心指标和风险预警。</p></div></div>
+          <div class="card"><button class="btn" onclick="loadHistory()">刷新历史</button><div id="history"></div></div>
+        </section>
+        <section id="user-service-panel" class="page-panel hidden">
+          <div class="page-heading"><div><h2>智能服务状态</h2><p>查看模型服务是否充足可用，不展示具体账户余额。</p></div></div>
+          <div class="card"><button class="btn" onclick="loadUserBalanceStatus()">刷新状态</button><div id="user-balance-status"><p class="note">登录后自动获取服务状态</p></div></div>
+        </section>
+
+        <section id="user-chat-panel" class="page-panel hidden">
+          <div class="page-heading"><div><h2>DeepSeek 财报问答</h2><p>在系统内直接询问财务指标、风险预警和个人分析报告，无需跳转网页。</p></div></div>
+          <div class="card chat-card">
+            <div class="chat-toolbar">
+              <label>回答上下文</label>
+              <select id="user-chat-context" onchange="changeChatContext('user')">
+                <option value="general">通用财务问答</option>
+                <option value="report">结合指定报告</option>
+                <option value="history">结合我的历史报告</option>
+              </select>
+              <select id="user-chat-report" class="hidden"><option value="">请选择报告</option></select>
+              <span id="user-chat-usage" class="chat-usage">正在读取今日用量...</span>
+            </div>
+            <div id="user-chat-quota-panel" class="chat-quota-panel hidden">
+              <span id="user-chat-quota-message">今日10次问答已用完，可提交额外额度申请。</span>
+              <input type="number" id="user-chat-quota-extra" min="1" max="50" value="10" title="申请额外次数">
+              <input type="text" id="user-chat-quota-reason" maxlength="300" placeholder="填写申请原因，例如：需要继续分析指定报告">
+              <button id="user-chat-quota-submit" class="btn" onclick="requestChatQuota()">提交申请</button>
+            </div>
+            <div id="user-chat-messages" class="chat-messages"><div class="chat-empty"><strong>DeepSeek 财报助手</strong>可以问：“为什么流动比率下降？”或“这份报告最需要关注什么？”</div></div>
+            <div class="chat-composer">
+              <textarea id="user-chat-input" maxlength="2000" placeholder="输入财报、指标或风险相关问题，Enter 发送，Shift+Enter 换行"></textarea>
+              <div class="chat-actions"><button id="user-chat-send" class="btn" onclick="sendDeepSeekChat('user')">发送</button><button id="user-chat-stop" class="btn btn-stop" onclick="stopDeepSeekChat('user')" disabled>停止</button><button class="btn" style="background:#7f8c8d" onclick="clearDeepSeekChat('user')">清空</button></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div id="admin-view" class="hidden">
+        <section id="admin-users-panel" class="page-panel">
+          <div class="page-heading"><div><h2>用户管理</h2><p>创建账号、配置角色并查看用户活跃情况。</p></div></div>
+          <div class="card">
+            <div class="admin-toolbar">
+              <input type="text" id="new-username" placeholder="新用户名（3-32位）" maxlength="32">
+              <input type="password" id="new-user-password" placeholder="初始密码（至少6位）" maxlength="64" style="padding:8px;border:1px solid #ddd;border-radius:4px;">
+              <select id="new-user-role" style="padding:8px;border:1px solid #ddd;border-radius:4px;"><option value="user">普通用户</option><option value="admin">管理员</option></select>
+              <button class="btn" onclick="createManagedUser()">创建用户</button>
+              <button class="btn" onclick="loadManagedUsers()">刷新</button>
+              <span id="user-manage-message" class="note"></span>
+            </div>
+            <div id="user-manage-list"><p class="note">正在加载用户...</p></div>
+          </div>
+        </section>
+        <section id="admin-monitor-panel" class="page-panel hidden">
+          <div class="page-heading"><div><h2>系统监控与状态</h2><p>统一查看实时分析指标、服务连接、模型配置、OCR、RAGFlow和API余额。</p></div></div>
+          <div class="card">
+            <h2>实时运行指标</h2>
+            <button class="btn" onclick="loadAdminOverview()">刷新全部</button>
+            <label class="note"><input type="checkbox" id="auto-refresh" onchange="toggleAutoRefresh()"> 自动刷新（5秒）</label>
+            <div id="stats-panel"><p class="note">点击刷新加载实时统计…</p></div>
+          </div>
+          <div class="card">
+            <h2>配置与服务状态</h2>
+            <div class="admin-toolbar" style="margin-top:12px;"><label for="balance-threshold">余额告警阈值（元）</label><input type="number" id="balance-threshold" min="0" max="1000000" step="0.01" value="10" style="width:120px;padding:7px;border:1px solid #ddd;border-radius:4px;"><button class="btn" onclick="saveBalanceThreshold()">保存告警设置</button><span id="threshold-message" class="note"></span></div>
+            <div id="health"><p class="note">点击刷新全部检查后端和外部服务状态…</p></div>
+          </div>
+        </section>
+        <section id="admin-trace-panel" class="page-panel hidden">
+          <div class="page-heading"><div><h2>执行轨迹</h2><p>查看多智能体提取、检索、计算、预警和反思过程。</p></div></div>
+          <div class="card"><button class="btn" onclick="loadHistoryForTrace()">加载历史</button><button class="btn" onclick="viewTrace(window._lastFileId||'')">查看本次分析轨迹</button><div id="trace-list"></div><div id="trace-detail"></div></div>
+        </section>
+
+        <section id="admin-chat-panel" class="page-panel hidden">
+          <div class="page-heading"><div><h2>DeepSeek 管理智能助手</h2><p>结合系统统计、RAGFlow、OCR、Agent 轨迹和用户用量回答管理问题。</p></div></div>
+          <div class="card">
+            <div class="page-heading" style="margin-bottom:10px;"><div><h2 style="font-size:18px;">普通用户额外问答申请</h2><p>普通用户每日基础额度为10次，超过后需要管理员审批。</p></div><button class="btn" onclick="loadChatQuotaRequests()">刷新申请</button></div>
+            <div id="admin-chat-quota-list"><p class="note">正在加载额度申请...</p></div>
+          </div>
+          <div class="card chat-card">
+            <div class="chat-toolbar">
+              <label>回答上下文</label>
+              <select id="admin-chat-context" onchange="changeChatContext('admin')">
+                <option value="system">当前系统运行摘要</option>
+                <option value="general">通用管理问答</option>
+                <option value="report">结合指定分析报告</option>
+                <option value="history">结合最近全部报告</option>
+              </select>
+              <select id="admin-chat-report" class="hidden"><option value="">请选择报告</option></select>
+              <span id="admin-chat-usage" class="chat-usage">正在读取问答用量...</span>
+            </div>
+            <div id="admin-chat-usage-detail" class="chat-usage-detail"></div>
+            <div id="admin-chat-messages" class="chat-messages"><div class="chat-empty"><strong>DeepSeek 管理助手</strong>可以问：“当前系统有哪些需要关注的状态？”或“最近 Agent 调用情况如何？”</div></div>
+            <div class="chat-composer">
+              <textarea id="admin-chat-input" maxlength="2000" placeholder="输入系统管理、任务、知识库或用量相关问题"></textarea>
+              <div class="chat-actions"><button id="admin-chat-send" class="btn" onclick="sendDeepSeekChat('admin')">发送</button><button id="admin-chat-stop" class="btn btn-stop" onclick="stopDeepSeekChat('admin')" disabled>停止</button><button class="btn" style="background:#7f8c8d" onclick="clearDeepSeekChat('admin')">清空</button></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+<script>
+let currentUser = '';
+let currentRole = '';
+let authToken = '';
+const deepSeekChatState = {
+  user: {history: [], controller: null, reportsLoaded: false},
+  admin: {history: [], controller: null, reportsLoaded: false}
+};
+
+function authHeaders() {
+  return authToken ? {"Authorization": "Bearer " + authToken} : {};
+}
+
+function showLoginView() {
+  document.getElementById("login-modal").style.display = "flex";
+  document.getElementById("app-shell").classList.add("hidden");
+  document.getElementById("user-view").classList.add("hidden");
+  document.getElementById("admin-view").classList.add("hidden");
+  document.getElementById("btn-logout").classList.add("hidden");
+}
+
+function hideLoginView() {
+  document.getElementById("login-modal").style.display = "none";
+  document.getElementById("app-shell").classList.remove("hidden");
+  document.querySelector(".role-switch").classList.remove("hidden");
+  document.getElementById("btn-logout").classList.remove("hidden");
+}
+
+async function doLogin() {
+  const username = document.getElementById("login-username").value.trim();
+  const password = document.getElementById("login-password").value.trim();
+  const errorBox = document.getElementById("login-error");
+  errorBox.textContent = "";
+  errorBox.style.color = "";
+  if(!username || !password) {
+    errorBox.textContent = "请输入用户名和密码";
+    return;
+  }
+  try {
+    const formData = new FormData();
+    formData.append("username", username);
+    formData.append("password", password);
+    const response = await fetch("/login", {method: "POST", body: formData});
+    const data = await response.json();
+    if(!response.ok) {
+      errorBox.textContent = data.detail || "登录失败";
+      return;
+    }
+    currentUser = data.username;
+    currentRole = data.role;
+    authToken = data.token;
+    localStorage.setItem('fin-agent-auth', JSON.stringify({username: currentUser, role: currentRole, token: authToken}));
+    document.getElementById("btn-admin").style.display = currentRole === "admin" ? "" : "none";
+    hideLoginView();
+    switchRole(currentRole === "admin" ? "admin" : "user");
+    document.querySelector(".header h1").textContent = `财报智能分析与风险预警系统 - ${currentUser}`;
+  } catch(error) {
+    console.error("login error:", error);
+    errorBox.textContent = "登录请求失败，请检查后端是否运行";
+  }
+}
+
+async function doRegister() {
+  const username = document.getElementById("login-username").value.trim();
+  const password = document.getElementById("login-password").value;
+  const errorBox = document.getElementById("login-error");
+  errorBox.style.color = "";
+  if(!username || !password) {
+    errorBox.textContent = "请输入用户名和密码后再注册";
+    return;
+  }
+  const formData = new FormData();
+  formData.append("username", username);
+  formData.append("password", password);
+  try {
+    const response = await fetch('/register', {method:'POST', body:formData});
+    const data = await response.json();
+    if(!response.ok) throw new Error(data.detail || '注册失败');
+    errorBox.style.color = '#27ae60';
+    errorBox.textContent = '普通用户注册成功，请点击登录';
+  } catch(error) {
+    errorBox.style.color = '';
+    errorBox.textContent = error.message;
+  }
+}
+
+async function logout() {
+  const token = authToken;
+  try {
+    if(token) await fetch('/logout', {method:'POST', headers:authHeaders()});
+  } catch(error) {
+    console.warn('logout request failed', error);
+  } finally {
+    currentUser = "";
+    currentRole = "";
+    authToken = "";
+    localStorage.removeItem('fin-agent-auth');
+    document.getElementById("login-username").value = "";
+    document.getElementById("login-password").value = "";
+    document.getElementById("login-error").textContent = "";
+    document.getElementById("btn-admin").style.display = "";
+    showLoginView();
+    document.querySelector(".header h1").textContent = "上市公司财报智能分析与风险预警多智能体系统";
+  }
+}
+
+function navigatePanel(panelId, button) {
+  const target=document.getElementById(panelId);
+  if(!target) return;
+  const container=target.closest('#user-view, #admin-view');
+  container.querySelectorAll('.page-panel').forEach(function(panel){ panel.classList.toggle('hidden',panel.id!==panelId); });
+  const navId=container.id==='admin-view'?'admin-nav':'user-nav';
+  document.querySelectorAll('#'+navId+' .nav-btn').forEach(function(item){ item.classList.toggle('active',item===button || item.dataset.panel===panelId); });
+}
+
+function chatIds(kind) {
+  return {
+    context: kind+'-chat-context', report: kind+'-chat-report', usage: kind+'-chat-usage',
+    messages: kind+'-chat-messages', input: kind+'-chat-input', send: kind+'-chat-send', stop: kind+'-chat-stop'
+  };
+}
+
+async function loadChatPanel(kind) {
+  changeChatContext(kind);
+  const tasks=[loadChatReports(kind), loadChatUsage(kind)];
+  if(kind==='admin') tasks.push(loadChatQuotaRequests());
+  await Promise.all(tasks);
+}
+
+async function loadChatReports(kind) {
+  const state=deepSeekChatState[kind], ids=chatIds(kind), select=document.getElementById(ids.report);
+  if(state.reportsLoaded || !select) return;
+  try {
+    const response=await fetch('/history',{headers:authHeaders()});
+    if(!response.ok) throw new Error('history unavailable');
+    const rows=await response.json();
+    select.innerHTML='<option value="">\u8bf7\u9009\u62e9\u62a5\u544a</option>';
+    rows.forEach(function(row){
+      const option=document.createElement('option');
+      option.value=row.file_id;
+      option.textContent=((row.title||'\u672a\u547d\u540d\u62a5\u544a').replace(/[\u003f\uFF1F]+/g,'').trim()||'\u672a\u547d\u540d\u62a5\u544a')+(row.username?' \u00b7 '+row.username:'')+' \u00b7 '+(row.created_at||'');
+      select.appendChild(option);
+    });
+    state.reportsLoaded=true;
+  } catch(error) {
+    select.innerHTML='<option value="">\u62a5\u544a\u5217\u8868\u52a0\u8f7d\u5931\u8d25</option>';
+  }
+}
+
+async function loadChatUsage(kind) {
+  const box=document.getElementById(chatIds(kind).usage);
+  if(!box) return;
+  try {
+    const response=await fetch('/chat/usage',{headers:authHeaders()});
+    if(!response.ok) throw new Error('usage unavailable');
+    const data=await response.json();
+    if(data.remaining===null || data.remaining===undefined) {
+      box.textContent='\u7ba1\u7406\u5458\u4eca\u65e5\u5df2\u7528 '+data.today.count+' \u6b21 \u00b7 \u4e0d\u53d7\u6bcf\u65e5\u6b21\u6570\u9650\u5236';
+      const detail=document.getElementById('admin-chat-usage-detail');
+      if(detail) {
+        const users=data.users||[];
+        let html='<table><tr><th>\u7528\u6237</th><th>\u95ee\u7b54\u6b21\u6570</th><th>\u8f93\u5165\u5b57\u7b26</th><th>\u8f93\u51fa\u5b57\u7b26</th><th>\u6700\u8fd1\u8c03\u7528</th></tr>';
+        if(!users.length) html+='<tr><td colspan="5" class="note">\u6682\u65e0 DeepSeek \u95ee\u7b54\u8bb0\u5f55</td></tr>';
+        users.slice(0,10).forEach(function(row){ html+='<tr><td>'+escapeHtml(row.username)+'</td><td>'+row.chat_count+'</td><td>'+row.input_chars+'</td><td>'+row.output_chars+'</td><td>'+escapeHtml(row.last_chat_at||'-')+'</td></tr>'; });
+        detail.innerHTML=html+'</table>';
+      }
+    } else {
+      const approved=data.approved_extra||0;
+      box.textContent='\u666e\u901a\u7528\u6237\u6bcf\u65e5\u9650\u5236 '+data.base_limit+' \u6b21 \u00b7 \u4eca\u65e5\u5df2\u7528 '+data.today.count+' / '+data.daily_limit+' \u6b21 \u00b7 \u5269\u4f59 '+data.remaining+' \u6b21'+(approved?' \u00b7 \u5df2\u6279\u51c6\u989d\u5916 '+approved+' \u6b21':'');
+      const quotaPanel=document.getElementById('user-chat-quota-panel');
+      const quotaMessage=document.getElementById('user-chat-quota-message');
+      const submit=document.getElementById('user-chat-quota-submit');
+      const extra=document.getElementById('user-chat-quota-extra');
+      const reason=document.getElementById('user-chat-quota-reason');
+      if(quotaPanel) {
+        quotaPanel.classList.toggle('hidden',data.remaining>0);
+        if(data.remaining<=0 && data.pending_request) {
+          quotaMessage.className='quota-status-pending';
+          quotaMessage.textContent='\u989d\u5916 '+data.pending_request.requested_extra+' \u6b21\u7684\u7533\u8bf7\u6b63\u5728\u7b49\u5f85\u7ba1\u7406\u5458\u5ba1\u6279\u3002';
+          submit.disabled=true; extra.disabled=true; reason.disabled=true;
+        } else if(data.remaining<=0) {
+          quotaMessage.className='';
+          quotaMessage.textContent='\u4eca\u65e510\u6b21\u57fa\u7840\u95ee\u7b54\u5df2\u7528\u5b8c\uff0c\u53ef\u63d0\u4ea4\u989d\u5916\u989d\u5ea6\u7533\u8bf7\u3002';
+          submit.disabled=false; extra.disabled=false; reason.disabled=false;
+        }
+      }
+    }
+  } catch(error) {
+    box.textContent='\u95ee\u7b54\u7528\u91cf\u6682\u65f6\u4e0d\u53ef\u7528';
+  }
+}
+
+async function requestChatQuota() {
+  const extra=document.getElementById('user-chat-quota-extra');
+  const reason=document.getElementById('user-chat-quota-reason');
+  const submit=document.getElementById('user-chat-quota-submit');
+  const message=document.getElementById('user-chat-quota-message');
+  const form=new FormData();
+  form.append('requested_extra',extra.value||'10');
+  form.append('reason',reason.value.trim());
+  submit.disabled=true;
+  try {
+    const response=await fetch('/chat/quota-request',{method:'POST',headers:authHeaders(),body:form});
+    const data=await response.json();
+    if(!response.ok) throw new Error(data.detail||'\u7533\u8bf7\u63d0\u4ea4\u5931\u8d25');
+    message.className='quota-status-pending';
+    message.textContent='\u7533\u8bf7\u5df2\u63d0\u4ea4\uff0c\u6b63\u5728\u7b49\u5f85\u7ba1\u7406\u5458\u5ba1\u6279\u3002';
+    extra.disabled=true; reason.disabled=true;
+    await loadChatUsage('user');
+  } catch(error) {
+    submit.disabled=false;
+    message.className='quota-status-rejected';
+    message.textContent=error.message;
+  }
+}
+
+async function loadChatQuotaRequests() {
+  const panel=document.getElementById('admin-chat-quota-list');
+  if(!panel) return;
+  panel.innerHTML='<p class="note">\u6b63\u5728\u52a0\u8f7d\u989d\u5ea6\u7533\u8bf7...</p>';
+  try {
+    const response=await fetch('/admin/chat/quota-requests',{headers:authHeaders()});
+    if(!response.ok) throw new Error('\u65e0\u6cd5\u52a0\u8f7d\u989d\u5ea6\u7533\u8bf7');
+    const rows=await response.json();
+    let html='<table><tr><th>\u7528\u6237</th><th>\u7533\u8bf7\u65e5\u671f</th><th>\u989d\u5916\u6b21\u6570</th><th>\u7533\u8bf7\u539f\u56e0</th><th>\u72b6\u6001</th><th>\u7533\u8bf7\u65f6\u95f4</th><th>\u64cd\u4f5c</th></tr>';
+    if(!rows.length) html+='<tr><td colspan="7" class="note">\u6682\u65e0\u989d\u5ea6\u7533\u8bf7</td></tr>';
+    rows.forEach(function(row){
+      const labels={pending:'\u5f85\u5ba1\u6279',approved:'\u5df2\u540c\u610f',rejected:'\u5df2\u62d2\u7edd'};
+      const statusClass=row.status==='pending'?'quota-status-pending':(row.status==='approved'?'quota-status-approved':'quota-status-rejected');
+      let actions='?';
+      if(row.status==='pending') actions='<button class="btn-sm" style="background:#27ae60" onclick="reviewChatQuota('+row.id+',true)">\u540c\u610f</button><button class="btn-sm" style="background:#c0392b" onclick="reviewChatQuota('+row.id+',false)">\u62d2\u7edd</button>';
+      html+='<tr><td>'+escapeHtml(row.username)+'</td><td>'+escapeHtml(row.request_date)+'</td><td>'+row.requested_extra+'</td><td>'+escapeHtml(row.reason||'?')+'</td><td><span class="'+statusClass+'">'+(labels[row.status]||row.status)+'</span></td><td>'+escapeHtml(row.created_at||'')+'</td><td>'+actions+'</td></tr>';
+    });
+    panel.innerHTML=html+'</table>';
+  } catch(error) {
+    panel.innerHTML='<p class="warning">'+escapeHtml(error.message||error)+'</p>';
+  }
+}
+
+async function reviewChatQuota(requestId, approved) {
+  const form=new FormData(); form.append('approved',approved?'true':'false');
+  try {
+    const response=await fetch('/admin/chat/quota-requests/'+requestId+'/review',{method:'POST',headers:authHeaders(),body:form});
+    const data=await response.json();
+    if(!response.ok) throw new Error(data.detail||'\u5ba1\u6279\u5931\u8d25');
+    await Promise.all([loadChatQuotaRequests(),loadChatUsage('admin')]);
+  } catch(error) { alert(error.message||error); }
+}
+
+function changeChatContext(kind) {
+  const ids=chatIds(kind), context=document.getElementById(ids.context), report=document.getElementById(ids.report);
+  if(context && report) report.classList.toggle('hidden',context.value!=='report');
+}
+
+function appendChatMessage(kind, role, text, pending) {
+  const container=document.getElementById(chatIds(kind).messages);
+  const empty=container.querySelector('.chat-empty');
+  if(empty) empty.remove();
+  const row=document.createElement('div');
+  row.className='chat-message '+role;
+  const bubble=document.createElement('div');
+  bubble.className='chat-bubble';
+  if(pending) bubble.innerHTML='<span class="chat-thinking">DeepSeek \u6b63\u5728\u601d\u8003</span>';
+  else if(role==='assistant') bubble.innerHTML=renderMarkdown(text);
+  else bubble.textContent=text;
+  row.appendChild(bubble); container.appendChild(row); container.scrollTop=container.scrollHeight;
+  return bubble;
+}
+
+async function sendDeepSeekChat(kind) {
+  const ids=chatIds(kind), state=deepSeekChatState[kind];
+  const input=document.getElementById(ids.input), message=input.value.trim();
+  if(!message || state.controller) return;
+  const context=document.getElementById(ids.context).value;
+  const reportId=document.getElementById(ids.report).value;
+  if(context==='report' && !reportId) { alert('\u8bf7\u5148\u9009\u62e9\u9700\u8981\u5173\u8054\u7684\u5206\u6790\u62a5\u544a'); return; }
+  const priorHistory=state.history.slice(-10);
+  appendChatMessage(kind,'user',message,false);
+  const assistantBubble=appendChatMessage(kind,'assistant','',true);
+  input.value='';
+  const controller=new AbortController(); state.controller=controller;
+  document.getElementById(ids.send).disabled=true;
+  document.getElementById(ids.stop).disabled=false;
+  const form=new FormData();
+  form.append('message',message); form.append('context_type',context); form.append('file_id',reportId||'');
+  form.append('history',JSON.stringify(priorHistory));
+  let answer='';
+  try {
+    const response=await fetch('/chat/stream',{method:'POST',headers:authHeaders(),body:form,signal:controller.signal});
+    if(!response.ok) {
+      let detail='HTTP '+response.status;
+      try { const data=await response.json(); detail=data.detail||detail; } catch(error) {}
+      throw new Error(detail);
+    }
+    const reader=response.body.getReader(), decoder=new TextDecoder(); let buffer='';
+    while(true) {
+      const item=await reader.read(); if(item.done) break;
+      buffer+=decoder.decode(item.value,{stream:true});
+      let index;
+      while((index=buffer.indexOf('\n\n'))>=0) {
+        const raw=buffer.slice(0,index); buffer=buffer.slice(index+2);
+        let event='message', data='';
+        raw.split('\n').forEach(function(line){
+          if(line.startsWith('event:')) event=line.slice(6).trim();
+          else if(line.startsWith('data:')) data+=line.slice(5).trim();
+        });
+        let payload={}; try { payload=JSON.parse(data); } catch(error) {}
+        if(event==='delta') {
+          answer+=payload.text||'';
+          assistantBubble.innerHTML=renderMarkdown(answer);
+          document.getElementById(ids.messages).scrollTop=document.getElementById(ids.messages).scrollHeight;
+        } else if(event==='error') {
+          throw new Error(payload.message||'DeepSeek \u56de\u7b54\u5931\u8d25');
+        }
+      }
+    }
+    if(!answer) answer='\u672a\u6536\u5230\u6709\u6548\u56de\u7b54';
+    assistantBubble.innerHTML=renderMarkdown(answer);
+    state.history.push({role:'user',content:message},{role:'assistant',content:answer});
+  } catch(error) {
+    if(error && error.name==='AbortError') assistantBubble.innerHTML='<p class="note">\u5df2\u505c\u6b62\u751f\u6210\uff0c\u672c\u6b21\u56de\u7b54\u4e0d\u4f1a\u52a0\u5165\u5bf9\u8bdd\u4e0a\u4e0b\u6587\u3002</p>';
+    else assistantBubble.innerHTML='<p class="warning">\u95ee\u7b54\u5931\u8d25\uff1a'+escapeHtml(error.message||error)+'</p>';
+  } finally {
+    state.controller=null;
+    document.getElementById(ids.send).disabled=false;
+    document.getElementById(ids.stop).disabled=true;
+    loadChatUsage(kind);
+  }
+}
+
+function stopDeepSeekChat(kind) {
+  const state=deepSeekChatState[kind];
+  if(state.controller) state.controller.abort();
+}
+
+function clearDeepSeekChat(kind) {
+  stopDeepSeekChat(kind);
+  deepSeekChatState[kind].history=[];
+  const title=kind==='admin'?'DeepSeek \u7ba1\u7406\u52a9\u624b':'DeepSeek \u8d22\u62a5\u52a9\u624b';
+  const tip=kind==='admin'?'\u8bf7\u8f93\u5165\u7cfb\u7edf\u7ba1\u7406\u3001\u4efb\u52a1\u6216\u7528\u91cf\u76f8\u5173\u95ee\u9898\u3002':'\u8bf7\u8f93\u5165\u8d22\u62a5\u3001\u6307\u6807\u6216\u98ce\u9669\u76f8\u5173\u95ee\u9898\u3002';
+  document.getElementById(chatIds(kind).messages).innerHTML='<div class="chat-empty"><strong>'+title+'</strong>'+tip+'</div>';
+}
+
+function setWorkflowStep(step) {
+  document.querySelectorAll('#workflow-stepper .workflow-step').forEach(function(item){
+    const number=Number(item.dataset.step);
+    item.classList.toggle('done',number<step);
+    item.classList.toggle('active',number===step);
+  });
+}
+
+function showReportTab(name, button) {
+  document.querySelectorAll('#result .report-tab').forEach(function(tab){ tab.classList.toggle('hidden',tab.id!=='report-tab-'+name); });
+  document.querySelectorAll('#result .report-tab-btn').forEach(function(item){ item.classList.toggle('active',item===button || item.dataset.tab===name); });
+}
+
+function switchRole(role) {
+  if(!currentUser || !authToken) {
+    showLoginView();
+    return;
+  }
+  if(role === "admin" && currentRole !== "admin") {
+    alert("只有管理员可以访问管理员功能");
+    return;
+  }
+  document.getElementById("user-view").classList.toggle("hidden", role !== "user");
+  document.getElementById("admin-view").classList.toggle("hidden", role !== "admin");
+  document.getElementById("btn-user").classList.toggle("active", role === "user");
+  document.getElementById("btn-admin").classList.toggle("active", role === "admin");
+  document.getElementById("user-nav").classList.toggle("hidden", role !== "user");
+  document.getElementById("admin-nav").classList.toggle("hidden", role !== "admin");
+  if(role === "user") {
+    navigatePanel('user-analysis-panel',document.querySelector('#user-nav [data-panel="user-analysis-panel"]'));
+    loadUserBalanceStatus();
+  } else {
+    navigatePanel('admin-users-panel',document.querySelector('#admin-nav [data-panel="admin-users-panel"]'));
+    loadManagedUsers();
+  }
+}
+async function loadUserBalanceStatus() {
+  const panel = document.getElementById('user-balance-status');
+  panel.innerHTML = '<p class="note">正在获取服务状态...</p>';
+  try {
+    const response = await fetch('/balance-status', {headers: authHeaders()});
+    if(!response.ok) throw new Error('status unavailable');
+    const data = await response.json();
+    const labels = {
+      normal: ['余额充足', '#27ae60', '#eef9f1'],
+      low: ['余额偏低', '#c0392b', '#fdf2f2'],
+      partial: ['部分服务状态异常', '#e67e22', '#fdf6ec'],
+      unavailable: ['服务暂时不可用', '#7f8c8d', '#f2f3f4']
+    };
+    const overall = labels[data.overall] || labels.unavailable;
+    let html = '<div style="margin-top:8px;padding:10px;border-left:3px solid '+overall[1]+';background:'+overall[2]+';border-radius:4px;">';
+    html += '<b style="color:'+overall[1]+';">'+overall[0]+'</b>';
+    html += '<div class="metrics" style="margin-top:6px;">';
+    (data.services || []).forEach(function(service) {
+      const item = labels[service.status] || labels.unavailable;
+      html += '<span class="metric">'+escapeHtml(service.name)+'：<span style="color:'+item[1]+';">'+item[0]+'</span></span>';
+    });
+    html += '</div>';
+    if(data.overall === 'low') html += '<p class="warning">部分智能分析功能可能受影响，请联系管理员处理。</p>';
+    html += '</div>';
+    panel.innerHTML = html;
+  } catch(error) {
+    panel.innerHTML = '<p class="warning">暂时无法获取服务状态，请稍后重试。</p>';
+  }
+}
+
+function escapeHtml(s){ return String(s==null?'':s).replace(/[&<>]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
+
+const STAGES_JS=[['extract','提取'],['retrieve','检索'],['quality_check','质量判断'],['calc','计算'],['warn','预警'],['reflect','反思'],['kb_improve','改进建议']];
+const STAGE_LABEL={extract:'提取',retrieve:'检索',quality_check:'质量判断',calc:'计算',warn:'预警',reflect:'反思',kb_improve:'改进建议',reject:'兜底拒答'};
+
+/* —— 统一指标渲染 —— */
+function fmtVal(k, v){
+  if(v==null||v===''||isNaN(v)) return v;
+  if(k.indexOf('比率')>=0 && k!=='资产负债率') return Number(v).toFixed(2);
+  return (Number(v)*100).toFixed(2)+'%';
+}
+function renderMetrics(metrics){
+  let h='<div class="metrics">'; let any=false;
+  for(const k in (metrics||{})){ any=true; h+='<span class="metric">'+escapeHtml(k)+'：'+fmtVal(k,metrics[k])+'</span>'; }
+  if(!any) h+='<span class="note">无指标</span>';
+  h+='</div>'; return h;
+}
+function coreSummary(metrics){
+  const keys=['毛利率','资产负债率','销售净利率']; let parts=[];
+  keys.forEach(function(k){ if(metrics&&metrics[k]!=null) parts.push(k+' '+fmtVal(k,metrics[k])); });
+  if(!parts.length){ const ks=Object.keys(metrics||{}); ks.slice(0,2).forEach(function(k){ parts.push(k+' '+fmtVal(k,metrics[k])); }); }
+  return parts.length?parts.join(' / '):'—';
+}
+
+/* —— Markdown 渲染 —— */
+function mdInline(t){
+  t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  t = t.replace(/(^|[^*])\*([^*\s][^*]*?)\*/g, '$1<em>$2</em>');
+  t = t.replace(/`([^`]+)`/g, '<code>$1</code>');
+  return t;
+}
+const KNOWN_IND=['营业收入','归母净利润','净利润','毛利率','资产负债率','流动比率','销售净利率','经营活动现金流','现金流量净额','研发投入','分红','利润分配','前十大股东'];
+function focusMetrics(question, metrics){
+  const q=question||'';
+  let hits=KNOWN_IND.filter(function(k){ return q.indexOf(k)>=0; });
+  let list=hits.length?hits.slice(0,3):Object.keys(metrics||{}).slice(0,3);
+  return list.length?list.join(' / '):'—';
+}
+function cleanTitle(t){
+  t=String(t||'').replace(/^\s*#{1,6}\s*/,'').replace(/\*\*/g,'').replace(/\*/g,'').replace(/`/g,'').trim();
+  return t||'未命名分析';
+}
+
+function renderMarkdown(md){
+  if(!md) return '<p class="note">无报告</p>';
+  let s = escapeHtml(md); const lines = s.split(/\r?\n/);
+  let html='', inUl=false, inOl=false;
+  function closeList(){ if(inUl){html+='</ul>';inUl=false;} if(inOl){html+='</ol>';inOl=false;} }
+  lines.forEach(function(line){
+    const t=line.trim();
+    if(!t){ closeList(); return; }
+    let m;
+    if((m=t.match(/^####\s+(.*)$/))){ closeList(); html+='<h4>'+mdInline(m[1])+'</h4>'; return; }
+    if((m=t.match(/^###\s+(.*)$/))){ closeList(); html+='<h3>'+mdInline(m[1])+'</h3>'; return; }
+    if((m=t.match(/^##\s+(.*)$/))){ closeList(); html+='<h2>'+mdInline(m[1])+'</h2>'; return; }
+    if((m=t.match(/^#\s+(.*)$/))){ closeList(); html+='<h2>'+mdInline(m[1])+'</h2>'; return; }
+    if((m=t.match(/^[-*]\s+(.*)$/))){ if(!inUl){closeList();html+='<ul>';inUl=true;} html+='<li>'+mdInline(m[1])+'</li>'; return; }
+    if((m=t.match(/^\d+\.\s+(.*)$/))){ if(!inOl){closeList();html+='<ol>';inOl=true;} html+='<li>'+mdInline(m[1])+'</li>'; return; }
+    if((m=t.match(/^>\s+(.*)$/))){ closeList(); html+='<blockquote>'+mdInline(m[1])+'</blockquote>'; return; }
+    closeList(); html+='<p>'+mdInline(t)+'</p>';
+  });
+  closeList();
+  return '<div class="md-report">'+html+'</div>';
+}
+
+/* —— 预警明细 —— */
+function levelOf(t){
+  if(/重大|严重|亏损|恶化|退市|资不抵债|资金链|偿债能力|流动性风险|可持续性风险/.test(t)) return {l:'高',c:'#c0392b'};
+  if(/风险|下降|不足|下滑|减少|压力|放缓|波动|偏高|偏低|关注/.test(t)) return {l:'中',c:'#e67e22'};
+  return {l:'低',c:'#27ae60'};
+}
+function involvedMetric(text, metrics){
+  const ks=Object.keys(metrics||{}); const hit=ks.filter(function(k){ return text.indexOf(k)>=0; });
+  return hit.length?hit.join('、'):'—';
+}
+function sourcesFor(text, report, metric){
+  const self=[]; let m0; const re0=/第\s*(\d+)\s*页/g;
+  while((m0=re0.exec(text))) self.push(m0[1]);
+  const selfUniq=Array.from(new Set(self));
+  if(selfUniq.length) return selfUniq.slice(0,2).map(function(p){ return '第'+p+'页'; });
+  if(!report) return [];
+  const tokens=String(text+(metric&&metric!=='—'?metric:'')).split(/[\s,，、。:：；;（）()\-]+/).filter(function(s){ return s.length>=2; });
+  const re=/第\s*(\d+)\s*页/g; const pages=new Set(); let m;
+  while((m=re.exec(report))){
+    const start=Math.max(0, m.index-80); const ctx=report.slice(start, m.index+12);
+    if(tokens.some(function(tk){ return ctx.indexOf(tk)>=0; })) pages.add(m[1]);
+  }
+  if(pages.size) return Array.from(pages).slice(0,2).map(function(p){ return '第'+p+'页'; });
+  const all=[]; let m2; const re2=/第\s*(\d+)\s*页/g;
+  while((m2=re2.exec(report))) all.push(m2[1]);
+  return Array.from(new Set(all)).slice(0,2).map(function(p){ return '第'+p+'页'; });
+}
+function renderWarnings(warnings, metrics, report){
+  if(!warnings||!warnings.length) return '<p class="note">无预警</p>';
+  let h='';
+  warnings.forEach(function(w){
+    const lv=levelOf(w); const met=involvedMetric(w, metrics);
+    const src=sourcesFor(w, report, met).join('、')||'见完整报告';
+    h+='<div class="warn-card"><span class="lv" style="background:'+lv.c+'">'+lv.l+'</span><span class="wt">'+escapeHtml(w)+'</span><div class="wm">涉及指标：'+escapeHtml(met)+' &nbsp;|&nbsp; 来源：'+escapeHtml(src)+'</div></div>';
+  });
+  return h;
+}
+
+/* —— 流式分析（实时进度 + 暂停）—— */
+let _ac=null, _stepLog=[];
+async function analyze() {
+  const question=document.getElementById('question').value||'分析贵州茅台2023年财务报表的风险，给出风险预警与建议';
+  const fd=new FormData();
+  fd.append('question',question);
+  setWorkflowStep(4);
+  document.getElementById('result').classList.remove('hidden');
+  document.getElementById('m-overview').innerHTML='';
+  document.getElementById('m-metrics').innerHTML='';
+  document.getElementById('m-report').innerHTML='';
+  document.getElementById('m-warnings').innerHTML='<h3>分析进度</h3>'+renderProgress([],'',null)+'<p class="note">正在启动多智能体… 点击「暂停分析」可取消当前请求</p>';
+  showReportTab('warnings');
+  _stepLog=[];
+  _ac=new AbortController();
+  document.getElementById('btn-analyze').disabled=true;
+  document.getElementById('btn-stop').disabled=false;
+  try{
+    const resp=await fetch('/analyze_stream', {method:'POST', headers:authHeaders(), body:fd, signal:_ac.signal});
+    if(!resp.ok) throw new Error((await resp.json()).detail||'HTTP '+resp.status);
+    const reader=resp.body.getReader(), dec=new TextDecoder(); let buf='';
+    while(true){ const r=await reader.read(); if(r.done) break; buf+=dec.decode(r.value,{stream:true});
+      let i; while((i=buf.indexOf('\n\n'))>=0){ const raw=buf.slice(0,i); buf=buf.slice(i+2);
+        let et='message', data=''; raw.split('\n').forEach(function(l){ if(l.startsWith('event:')) et=l.slice(6).trim(); else if(l.startsWith('data:')) data+=l.slice(5).trim(); });
+        handleSSE(et,data);
+      }
+    }
+  }catch(e){
+    if(e&&e.name==='AbortError') document.getElementById('m-warnings').innerHTML='<p class="note">已取消分析，可重新开始。</p>';
+    else document.getElementById('m-warnings').innerHTML='<p class="warning">分析失败：'+escapeHtml(e.message||e)+'</p>';
+  }finally{
+    _ac=null; document.getElementById('btn-analyze').disabled=false; document.getElementById('btn-stop').disabled=true;
+  }
+}
+function stopAnalysis(){ if(_ac){ _ac.abort(); } }
+function handleSSE(et, data){
+  let d={}; try{ d=JSON.parse(data); }catch(e){}
+  if(et==='step'){
+    setWorkflowStep(4);
+    _stepLog.push(d);
+    document.getElementById('m-warnings').innerHTML='<h3>分析进度</h3>'+renderProgress(d.steps,d.node,d.fields)+'<div class="step-log">'+_stepLog.map(stepLine).join('')+'</div>';
+  } else if(et==='done'){
+    window._lastFileId=d.file_id;
+    const warnings=d.warnings||[];
+    document.getElementById('m-overview').innerHTML='<div class="result-summary">'+
+      '<div class="summary-card"><div class="summary-label">报告主题</div><div class="summary-value">'+escapeHtml(d.title||'财务风险分析')+'</div></div>'+
+      '<div class="summary-card"><div class="summary-label">核心指标</div><div class="summary-value">'+escapeHtml(coreSummary(d.metrics||{}))+'</div></div>'+
+      '<div class="summary-card"><div class="summary-label">风险预警</div><div class="summary-value">'+warnings.length+' 条</div></div></div>';
+    document.getElementById('m-metrics').innerHTML='<h3>财务指标</h3>'+renderMetrics(d.metrics);
+    document.getElementById('m-warnings').innerHTML='<h3>风险预警（'+warnings.length+'条）</h3>'+renderWarnings(warnings,d.metrics,d.report);
+    document.getElementById('m-report').innerHTML=renderMarkdown(d.report);
+    setWorkflowStep(5);
+    showReportTab('overview');
+  } else if(et==='error'){
+    document.getElementById('m-warnings').innerHTML='<p class="warning">分析出错：'+escapeHtml(d.msg||'')+'</p>';
+    showReportTab('warnings');
+  }
+}
+function renderProgress(steps, current, fields){
+  let h='<div class="stages">';
+  STAGES_JS.forEach(function(s){
+    const k=s[0], l=s[1];
+    const done=steps.indexOf(k)>=0; const cur=(k===current);
+    h+='<span class="stage '+(cur?'cur':(done?'done':'pend'))+'">'+(done?'\u2713 ':'')+l+'</span>';
+  });
+  if(current==='reject'){ h+='<span class="stage cur" style="background:#c0392b">兜底拒答</span>'; }
+  h+='</div>';
+  const doneCount=STAGES_JS.filter(function(s){ return steps.indexOf(s[0])>=0; }).length;
+  h+='<div class="pbar-bg"><div class="pbar-fill" style="width:'+Math.round(doneCount/STAGES_JS.length*100)+'%"></div></div>';
+  if(current==='quality_check' && fields && fields.route==='retry'){ h+='<span class="retry-badge">检索重试 第'+fields.retry+'次（Loop 回跳检索）</span>'; }
+  return h;
+}
+function stepLine(d){
+  const label=STAGE_LABEL[d.node]||d.node; const f=d.fields||{}; let extra='';
+  if(d.node==='retrieve') extra='命中'+(f.hits!=null?f.hits:'?')+'条，top_score '+(f.top_score!=null?f.top_score:'?');
+  else if(d.node==='quality_check') extra='route='+f.route+(f.retry?(' (retry='+f.retry+')'):'');
+  else if(d.node==='calc') extra=f.ok?'计算通过':'勾稽不平';
+  else if(d.node==='warn') extra='生成'+(f.warns!=null?f.warns:'?')+'条预警';
+  else if(d.node==='reflect') extra=f.pass?'通过':'重试→'+(f.retry||'');
+  else if(d.node==='extract') extra=f.ok?'提取成功':'提取失败';
+  else if(d.node==='reject') extra='兜底拒答/教师审核';
+  return '<div class="step-line"><span style="color:#27ae60;font-weight:700;">\u5b8c\u6210</span> \u00b7 '+label+(extra?' · '+escapeHtml(extra):'')+'</div>';
+}
+function toggleReport(){ document.getElementById('full-report').classList.toggle('hidden'); }
+
+async function loadHistory() {
+  const resp=await fetch('/history', {headers:authHeaders()}); const h=await resp.json();
+  window._history=(h||[]);
+  let html='<table><tr><th>标题</th><th>核心指标</th><th>预警</th><th>操作</th><th>时间</th></tr>';
+  if(!window._history.length) html+='<tr><td colspan="5" class="note">暂无历史记录</td></tr>';
+  window._history.forEach(function(x){
+    const m=x.metrics||{}; const cnt=x.warnings_count||0;
+    html+='<tr><td><b>'+escapeHtml(cleanTitle(x.title||x.report_head||'未命名分析'))+'</b></td><td>'+focusMetrics(x.question, m)+'</td><td>'+cnt+'条</td>'
+      +'<td><button class="btn-sm" onclick="viewDetail(\''+x.file_id+'\')">查看预警</button><button class="btn-sm" onclick="viewReport(\''+x.file_id+'\')">查看报告</button></td><td>'+escapeHtml(x.created_at||'')+'</td></tr>';
+  });
+  html+='</table>';
+  document.getElementById('history').innerHTML=html;
+}
+async function viewDetail(fid) {
+  const r=await (await fetch('/result/'+fid, {headers:authHeaders()})).json();
+  let html='<button class="btn-sm" onclick="loadHistory()">返回历史</button>';
+  html+='<h3>财务指标</h3>'+renderMetrics(r.metrics);
+  html+='<h3>风险预警明细（'+(r.warnings||[]).length+'条）</h3>'+renderWarnings(r.warnings, r.metrics, r.report);
+  html+='<p><button class="btn-sm" onclick="viewReport(\''+fid+'\')">查看完整报告</button></p>';
+  document.getElementById('history').innerHTML=html;
+}
+async function viewReport(fid) {
+  const r=await (await fetch('/result/'+fid, {headers:authHeaders()})).json();
+  let html='<button class="btn-sm" onclick="loadHistory()">返回历史</button>';
+  html+='<h3>完整分析报告</h3>'+renderMarkdown(r.report);
+  html+='<h3>财务指标</h3>'+renderMetrics(r.metrics);
+  html+='<h3>风险预警（'+(r.warnings||[]).length+'条）</h3>'+renderWarnings(r.warnings, r.metrics, r.report);
+  document.getElementById('history').innerHTML=html;
+}
+function userManageMessage(text, error) {
+  const message = document.getElementById('user-manage-message');
+  message.textContent = text || '';
+  message.style.color = error ? '#c0392b' : '#27ae60';
+}
+
+async function loadManagedUsers() {
+  const panel = document.getElementById('user-manage-list');
+  panel.innerHTML = '<p class="note">正在加载用户...</p>';
+  try {
+    const response = await fetch('/admin/users', {headers:authHeaders()});
+    const users = await response.json();
+    if(!response.ok) throw new Error(users.detail || '加载失败');
+    let html='<table><tr><th>用户名</th><th>角色</th><th>状态</th><th>分析次数</th><th>最近登录</th><th>操作</th></tr>';
+    users.forEach(function(user) {
+      const status=user.active?'<b style="color:#27ae60;">已启用</b>':'<b style="color:#c0392b;">已禁用</b>';
+      let actions='<span class="note">系统内置账号</span>';
+      if(!user.protected && user.username===currentUser) {
+        actions='<span class="note">当前登录账号</span>';
+      } else if(!user.protected) {
+        actions=`<button class="btn-sm" onclick="resetManagedPassword('${user.username}')">重置密码</button>`+
+          `<button class="btn-sm" style="background:${user.active?'#e67e22':'#27ae60'};" onclick="setManagedUserStatus('${user.username}',${!user.active})">${user.active?'禁用':'启用'}</button>`;
+      }
+      html+='<tr><td>'+escapeHtml(user.username)+'</td><td>'+(user.role==='admin'?'管理员':'普通用户')+'</td><td>'+status+'</td><td>'+user.analysis_count+'</td><td>'+escapeHtml(user.last_login_at||'从未登录')+'</td><td>'+actions+'</td></tr>';
+    });
+    html+='</table>';
+    panel.innerHTML=html;
+  } catch(error) {
+    panel.innerHTML='<p class="warning">用户列表加载失败：'+escapeHtml(error.message)+'</p>';
+  }
+}
+
+async function createManagedUser() {
+  const username=document.getElementById('new-username').value.trim();
+  const password=document.getElementById('new-user-password').value;
+  const role=document.getElementById('new-user-role').value;
+  const formData=new FormData(); formData.append('username',username); formData.append('password',password); formData.append('role',role);
+  try {
+    const response=await fetch('/admin/users',{method:'POST',headers:authHeaders(),body:formData});
+    const data=await response.json();
+    if(!response.ok) throw new Error(data.detail||'创建失败');
+    document.getElementById('new-username').value='';
+    document.getElementById('new-user-password').value='';
+    userManageMessage('用户 '+data.username+' 已创建',false);
+    await loadManagedUsers();
+  } catch(error) { userManageMessage(error.message,true); }
+}
+
+async function resetManagedPassword(username) {
+  const password=prompt('请输入 '+username+' 的新密码（至少6位）');
+  if(password===null) return;
+  const formData=new FormData(); formData.append('password',password);
+  try {
+    const response=await fetch('/admin/users/'+encodeURIComponent(username)+'/reset-password',{method:'POST',headers:authHeaders(),body:formData});
+    const data=await response.json();
+    if(!response.ok) throw new Error(data.detail||'重置失败');
+    userManageMessage(username+' 的密码已重置，原会话已失效',false);
+  } catch(error) { userManageMessage(error.message,true); }
+}
+
+async function setManagedUserStatus(username, active) {
+  const action=active?'启用':'禁用';
+  if(!confirm('确认'+action+'用户 '+username+' 吗？')) return;
+  const formData=new FormData(); formData.append('active',String(active));
+  try {
+    const response=await fetch('/admin/users/'+encodeURIComponent(username)+'/status',{method:'POST',headers:authHeaders(),body:formData});
+    const data=await response.json();
+    if(!response.ok) throw new Error(data.detail||action+'失败');
+    userManageMessage('用户 '+username+' 已'+action,false);
+    await loadManagedUsers();
+  } catch(error) { userManageMessage(error.message,true); }
+}
+
+async function checkHealth() {
+  const resp=await fetch('/health'); const r=await resp.json();
+  let h='<p>后端状态：<b style="color:#27ae60;">'+escapeHtml(r.status)+'</b></p>';
+  try {
+    const statsResp=await fetch('/admin/stats', {headers:authHeaders()});
+    if(!statsResp.ok) throw new Error('admin authentication failed');
+    const s=await statsResp.json();
+    if(s.api_balance && s.api_balance.alert_threshold != null) {
+      document.getElementById('balance-threshold').value = s.api_balance.alert_threshold;
+    }
+    h+='<h3>当前配置（仅管理员可见）</h3>'+configRows(s.config);
+    h+='<h3>OCR / 视觉识别</h3>'+ocrRows(s.ocr);
+    h+='<h3>API 余额与告警</h3>'+balanceRows(s.api_balance);
+  } catch(e){ h+='<p class="note">配置加载失败</p>'; }
+  document.getElementById('health').innerHTML=h;
+}
+
+async function saveBalanceThreshold() {
+  const input = document.getElementById('balance-threshold');
+  const message = document.getElementById('threshold-message');
+  const threshold = Number(input.value);
+  message.textContent = '';
+  if(!Number.isFinite(threshold) || threshold < 0 || threshold > 1000000) {
+    message.className = 'warning';
+    message.textContent = '请输入 0 到 1000000 之间的金额';
+    return;
+  }
+  const formData = new FormData();
+  formData.append('threshold', threshold.toFixed(2));
+  try {
+    const response = await fetch('/admin/balance-threshold', {
+      method: 'POST', headers: authHeaders(), body: formData
+    });
+    const data = await response.json();
+    if(!response.ok) throw new Error(data.detail || '保存失败');
+    input.value = data.alert_threshold;
+    message.className = 'note';
+    message.style.color = '#27ae60';
+    message.textContent = '已保存，余额低于 ￥' + data.alert_threshold + ' 时告警';
+    await checkHealth();
+  } catch(error) {
+    message.className = 'warning';
+    message.style.color = '';
+    message.textContent = '保存失败：' + error.message;
+  }
+}
+
+/* —— 管理员：实时统计 —— */
+let _statTimer=null;
+async function loadAdminOverview() {
+  await Promise.all([loadStats(),checkHealth()]);
+}
+
+async function loadStats() {
+  try {
+    const statsResp=await fetch('/admin/stats', {headers:authHeaders()});
+    if(!statsResp.ok) throw new Error('admin authentication failed');
+    const s=await statsResp.json();
+    if(s.api_balance && s.api_balance.alert_threshold != null) {
+      document.getElementById('balance-threshold').value = s.api_balance.alert_threshold;
+    }
+    let h='<table class="stats-tbl">';
+    h+=sRow('累计分析次数', s.total_analyses+' 次');
+    h+=sRow('最近分析时间', escapeHtml(s.last_analysis_time));
+    h+=sRow('检索命中率', s.retrieval.hit_rate!=null ? (s.retrieval.hit_rate*100).toFixed(0)+'% ('+s.retrieval.total+'次检索，空'+s.retrieval.empty+'次)' : '—');
+    h+=sRow('反思通过率', s.reflect.pass_rate!=null ? (s.reflect.pass_rate*100).toFixed(0)+'% ('+s.reflect.pass+'/'+s.reflect.total+')' : '—');
+    h+=sRow('兜底拒答次数', s.reject_count+' 次');
+    h+=sRow('质检路由', fmtRoutes(s.quality_check.routes));
+    h+='</table>';
+    h+='<h3>各 Agent 调用次数</h3><div class="metrics">'+agentChips(s.agent_call_counts)+'</div>';
+    h+='<h3>指标使用分布</h3><div class="metrics">'+metricChips(s.metric_usage)+'</div>';
+    h+='<h3>数据源状态</h3>'+sourceRows(s.data_sources);
+    h+='<h3>RAGFlow</h3>'+ragflowRows(s.ragflow);
+    h+='<h3>OCR / 视觉识别</h3>'+ocrRows(s.ocr);
+    h+='<h3>API 余额（实时，与官网一致）</h3>'+balanceRows(s.api_balance);
+    document.getElementById('stats-panel').innerHTML=h;
+  } catch(e){ document.getElementById('stats-panel').innerHTML='<p class="warning">加载失败：'+escapeHtml(e)+'</p>'; }
+}
+function sRow(k,v){ return '<tr><th>'+k+'</th><td>'+v+'</td></tr>'; }
+function fmtRoutes(r){ const p=[]; for(const k in (r||{})) p.push(k+':'+r[k]); return p.length?p.join(' / '):'—'; }
+function agentChips(c){ let h=''; const order=['extract','retrieve','quality_check','calc','warn','reflect','kb_improve','reject'];
+  order.forEach(function(k){ if(c[k]) h+='<span class="metric">'+(STAGE_LABEL[k]||k)+' ×'+c[k]+'</span>'; });
+  for(const k in c){ if(order.indexOf(k)<0) h+='<span class="metric">'+escapeHtml(k)+' ×'+c[k]+'</span>'; }
+  return h||'<span class="note">—</span>'; }
+function metricChips(m){ let h=''; for(const k in (m||{})) h+='<span class="metric">'+escapeHtml(k)+' ×'+m[k]+'</span>'; return h||'<span class="note">—</span>'; }
+function sourceRows(ds){ let h='<table class="stats-tbl">'; ds.forEach(function(d){ h+='<tr><th>'+escapeHtml(d.name)+'</th><td>'+(d.exists?('已存在 · '+d.size+' 字节 · '+escapeHtml(d.mtime)):'<span class="warning">不存在</span>')+'</td></tr>'; }); h+='</table>'; return h; }
+function ragflowRows(ragflow){
+  if(!ragflow) return '<p class="note">未获取到 RAGFlow 状态</p>';
+  let h='<table class="stats-tbl">';
+  h+=sRow('连接状态', ragflow.reachable?'<b style="color:#27ae60;">'+escapeHtml(ragflow.status)+'</b>':'<b style="color:#c0392b;">'+escapeHtml(ragflow.status||'未连接')+'</b>');
+  h+=sRow('当前知识库', escapeHtml(ragflow.dataset_name||'—'));
+  h+=sRow('文档数', escapeHtml(String(ragflow.document_count==null?'—':ragflow.document_count)));
+  h+=sRow('分块数', escapeHtml(String(ragflow.chunk_count==null?'—':ragflow.chunk_count)));
+  h+='</table>'; return h;
+}
+function configRows(cfg){ let h='<table class="stats-tbl">';
+  h+=sRow('检索模式', escapeHtml(cfg.retrieve_mode)); h+=sRow('默认数据提取（无上传时）', escapeHtml(cfg.extract_mode));
+  h+=sRow('RAGFlow top_k/阈值/向量权重', cfg.ragflow_top_k+' / '+cfg.ragflow_sim_threshold+' / '+cfg.ragflow_vec_weight);
+  h+=sRow('Harness 检索阈值', cfg.retrieve_score_threshold); h+=sRow('对话 LLM', escapeHtml(cfg.chat_model)); h+='</table>'; return h; }
+function ocrRows(ocr){
+  if(!ocr) return '<p class="note">未获取到 OCR 配置</p>';
+  const workflowLabels={upload:'上传 PDF/图片',vision_ocr:'视觉 OCR 提取',manual_correction:'人工校正',confirm_analysis:'确认并分析'};
+  const workflow=(ocr.workflow||[]).map(function(item){ return workflowLabels[item]||item; }).join(' → ');
+  let h='<table class="stats-tbl">';
+  h+=sRow('状态', ocr.enabled?'<b style="color:#27ae60;">已启用</b>':'<b style="color:#c0392b;">未启用</b>');
+  h+=sRow('服务提供方', escapeHtml(ocr.provider||'—'));
+  h+=sRow('视觉模型', escapeHtml(ocr.model||'—'));
+  h+=sRow('支持格式', escapeHtml((ocr.supported_formats||[]).join(' / ')));
+  h+=sRow('处理流程', escapeHtml(workflow||'—'));
+  h+=sRow('识别预览接口', escapeHtml(ocr.preview_endpoint||'—'));
+  h+=sRow('单次超时', escapeHtml(String(ocr.timeout_seconds||'—'))+' 秒');
+  h+='</table>';
+  return h;
+}
+function toggleAutoRefresh(){ const cb=document.getElementById('auto-refresh');
+  if(cb.checked){ loadAdminOverview(); _statTimer=setInterval(loadAdminOverview, 5000); }
+  else { if(_statTimer){ clearInterval(_statTimer); _statTimer=null; } } }
+
+/* —— 管理员：执行轨迹 —— */
+async function loadHistoryForTrace() {
+  const resp=await fetch('/history', {headers:authHeaders()}); const h=await resp.json();
+  let html='<table><tr><th>用户</th><th>时间</th><th>操作</th></tr>';
+  (h||[]).forEach(function(x){ html+='<tr><td>'+escapeHtml(x.username||'—')+'</td><td>'+escapeHtml(x.created_at||'')+'</td><td><button class="btn-sm" onclick="viewTrace(\''+x.file_id+'\')">查看轨迹</button></td></tr>'; });
+  html+='</table>';
+  document.getElementById('trace-list').innerHTML=html;
+  document.getElementById('trace-detail').innerHTML='';
+}
+async function viewTrace(fid) {
+  if(!fid){ document.getElementById('trace-detail').innerHTML='<p class="warning">请先在普通用户端做一次分析</p>'; return; }
+  const t=await (await fetch('/trace/'+fid, {headers:authHeaders()})).json();
+  let tr='<h3>执行轨迹</h3><table><tr><th>节点</th><th>信息</th></tr>';
+  (t.trace||[]).forEach(function(x){
+    const info=JSON.stringify(Object.assign({}, x, {node:undefined}));
+    tr+='<tr><td>'+escapeHtml(x.node||'')+'</td><td>'+escapeHtml(info)+'</td></tr>';
+  });
+  tr+='</table>';
+  document.getElementById('trace-detail').innerHTML=tr;
+}
+function balanceRows(b){
+  let h='';
+  // 余额告警
+  var alerts=b&&b.alerts||[];
+  if(alerts.length){
+    h+='<div style="background:#fdf6f6;border-left:3px solid #c0392b;padding:8px 10px;margin:6px 0;border-radius:4px;">';
+    h+='<b style="color:#c0392b;">余额告警</b>';
+    alerts.forEach(function(a){
+      h+='<p class="warning" style="margin:4px 0;">'+escapeHtml(a.provider)+' 余额 ￥'+escapeHtml(String(a.balance))+' 低于阈值 ￥'+a.threshold+'，请及时充值！</p>';
+    });
+    h+='</div>';
+  }
+  h+='<table class="stats-tbl">';
+  const ds=b&&b.deepseek, sf=b&&b.siliconflow;
+  if(ds){ const ok=ds.total!=null;
+    var dsLow=ok&&parseFloat(ds.total)<(b.alert_threshold||10);
+    h+=sRow('DeepSeek 剩余', ok?('￥'+ds.total+'（充值'+(ds.topped_up||0)+'+赠送'+(ds.granted||0)+'）'+(ds.available?' （可用）':' （状态未知）')+(dsLow?' <b style="color:#c0392b;">余额偏低</b>':'')):('错误：'+escapeHtml(ds.error||'—')));}
+  if(sf){ const ok=sf.total!=null;
+    var sfLow=ok&&parseFloat(sf.total)<(b.alert_threshold||10);
+    h+=sRow('硅基流动 剩余', ok?('￥'+sf.total+'（充值'+(sf.charge||0)+'+赠送'+(sf.free||0)+'）'+(sf.status==='normal'?' （可用）':' （状态未知）')+(sfLow?' <b style="color:#c0392b;">余额偏低</b>':'')):('错误：'+escapeHtml(sf.error||'—')));}
+  h+='</table>'; return h;
+}
+
+/* === 方案A：OCR 识别 + 人工校正 === */
+var _correctedTables = null;
+
+async function ocrExtract() {
+  var fi = document.getElementById('file');
+  var file = fi.files[0];
+  if (!file) { alert('请先选择财报文件（PDF 或截图）'); return; }
+  var panel = document.getElementById('ocr-panel');
+  setWorkflowStep(2);
+  panel.classList.remove('hidden');
+  document.getElementById('ocr-status').textContent = '正在用视觉模型识别财报（约1-2分钟）...';
+  document.getElementById('ocr-tables').innerHTML = '';
+  document.getElementById('btn-confirm').disabled = true;
+  document.getElementById('btn-ocr').disabled = true;
+  var fd = new FormData();
+  fd.append('file', file, file.name);
+  try {
+    var resp = await fetch('/extract_preview', {method:'POST', headers:authHeaders(), body:fd});
+    var d = await resp.json();
+    document.getElementById('btn-ocr').disabled = false;
+    if (!d.tables || (!d.tables.balance && !d.tables.income)) {
+      document.getElementById('ocr-status').textContent = '识别失败：' + (d.raw || '未提取到数据');
+      return;
+    }
+    _correctedTables = d.tables;
+    document.getElementById('ocr-status').textContent = '识别完成（' + (d.raw || '') + '）。请检查并校正以下数字，确认后点「确认并分析」。';
+    renderEditableTables(d.tables);
+    setWorkflowStep(3);
+    document.getElementById('btn-confirm').disabled = false;
+  } catch(e) {
+    document.getElementById('btn-ocr').disabled = false;
+    document.getElementById('ocr-status').textContent = '识别出错：' + e;
+  }
+}
+
+function renderEditableTables(tables) {
+  var html = '';
+  var names = {'balance':'合并资产负债表','income':'合并利润表','cashflow':'合并现金流量表'};
+  for (var k of ['balance','income','cashflow']) {
+    var t = tables[k] || {};
+    var keys = Object.keys(t);
+    if (!keys.length) continue;
+    html += '<h3>' + names[k] + '（' + keys.length + ' 项）</h3>';
+    html += '<table><tr><th>项目</th><th>2023年金额（可校正）</th></tr>';
+    for (var name of keys) {
+      var val = t[name] || '';
+      html += '<tr><td>' + escapeHtml(name) + '</td><td><input type="text" data-stmt="' + k + '" data-item="' + escapeHtml(name) + '" value="' + escapeHtml(val) + '" style="width:100%"></td></tr>';
+    }
+    html += '</table>';
+  }
+  document.getElementById('ocr-tables').innerHTML = html;
+}
+
+function collectCorrectedTables() {
+  var inputs = document.querySelectorAll('#ocr-tables input[type=text]');
+  var tables = {'balance':{}, 'income':{}, 'cashflow':{}};
+  inputs.forEach(function(inp) {
+    var stmt = inp.getAttribute('data-stmt');
+    var item = inp.getAttribute('data-item');
+    var val = inp.value.trim().replace(/,/g, '');
+    if (item) tables[stmt][item] = val;
+  });
+  return tables;
+}
+
+async function confirmAnalyze() {
+  var corrected = collectCorrectedTables();
+  var question = document.getElementById('question').value || '分析贵州茅台2023年财务报表的风险，给出风险预警与建议';
+  document.getElementById('btn-confirm').disabled = true;
+  setWorkflowStep(4);
+  document.getElementById('result').classList.remove('hidden');
+  document.getElementById('m-overview').innerHTML = '';
+  document.getElementById('m-metrics').innerHTML = '';
+  document.getElementById('m-report').innerHTML = '';
+  document.getElementById('m-warnings').innerHTML = '<h3>分析进度</h3><p class="note">正在启动多智能体（使用校正后数据）… 点「暂停」可随时取消</p>';
+  showReportTab('warnings');
+  _stepLog = [];
+  _ac = new AbortController();
+  document.getElementById('btn-analyze').disabled = true;
+  document.getElementById('btn-stop').disabled = false;
+  var fd = new FormData();
+  fd.append('tables', JSON.stringify(corrected));
+  fd.append('question', question);
+  try {
+    var resp = await fetch('/analyze_stream', {method:'POST', headers:authHeaders(), body:fd, signal:_ac.signal});
+    var reader = resp.body.getReader();
+    var dec = new TextDecoder();
+    var buf = '';
+    while(true) {
+      var r = await reader.read();
+      if (r.done) break;
+      buf += dec.decode(r.value, {stream:true});
+      var i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        var raw = buf.slice(0, i); buf = buf.slice(i+2);
+        var lines = raw.split('\n');
+        var et = 'message', data = '';
+        lines.forEach(function(l) { if (l.startsWith('event:')) et = l.slice(6).trim(); else if (l.startsWith('data:')) data += l.slice(5).trim(); });
+        handleSSE(et, data);
+      }
+    }
+  } catch(e) {
+    if (e && e.name === 'AbortError') {
+      document.getElementById('m-warnings').innerHTML = '<p class="note">已取消分析</p>';
+    } else {
+      document.getElementById('m-warnings').innerHTML = '<p class="warning">分析失败：' + escapeHtml(e) + '</p>';
+    }
+  } finally {
+    _ac = null;
+    document.getElementById('btn-analyze').disabled = false;
+    document.getElementById('btn-stop').disabled = true;
+    document.getElementById('btn-confirm').disabled = false;
+  }
+}
+
+async function restoreSession() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem('fin-agent-auth') || 'null'); } catch(error) {}
+  if(!saved || !saved.token) {
+    showLoginView();
+    return;
+  }
+  authToken = saved.token;
+  try {
+    const response = await fetch('/session', {headers:authHeaders()});
+    if(!response.ok) throw new Error('session expired');
+    const data = await response.json();
+    currentUser = data.username;
+    currentRole = data.role;
+    document.getElementById("btn-admin").style.display = currentRole === "admin" ? "" : "none";
+    hideLoginView();
+    switchRole(currentRole === "admin" ? "admin" : "user");
+    document.querySelector(".header h1").textContent = `财报智能分析与风险预警系统 - ${currentUser}`;
+  } catch(error) {
+    authToken = "";
+    localStorage.removeItem('fin-agent-auth');
+    showLoginView();
+  }
+}
+
+['user','admin'].forEach(function(kind) {
+  document.getElementById(kind+'-chat-input').addEventListener('keydown', function(event) {
+    if(event.key==='Enter' && !event.shiftKey) { event.preventDefault(); sendDeepSeekChat(kind); }
+  });
+});
+
+document.getElementById('file').addEventListener('change', function() {
+  _correctedTables = null;
+  setWorkflowStep(1);
+  document.getElementById('ocr-panel').classList.add('hidden');
+  document.getElementById('result').classList.add('hidden');
+  document.getElementById('btn-confirm').disabled = true;
+  document.getElementById('btn-ocr').disabled = false;
+});
+
+document.getElementById("login-password").addEventListener("keydown", function(event) {
+  if(event.key === "Enter") doLogin();
+});
+
+restoreSession();
+
+</script>
+</body>
+</html>
+
+
+
+
+
+

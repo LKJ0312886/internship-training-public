@@ -1,0 +1,15 @@
+# 后端依赖
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+langgraph==0.2.60
+langchain-core==0.3.28
+openai==1.57.0          # DeepSeek 等 OpenAI 兼容接口
+httpx==0.27.2
+pydantic==2.10.3
+python-multipart==0.0.17  # 文件上传
+python-dotenv==1.1.0      # 读取项目根目录 .env
+PyMuPDF==1.27.2.3         # PDF 页面读取与 OCR 图片转换（import fitz）
+jieba==0.42.1             # 本地中文检索分词
+openpyxl==3.1.5           # 三大财务报表 Excel 读取
+scikit-learn==1.6.1       # TF-IDF 与余弦相似度检索
+pytest==8.3.4

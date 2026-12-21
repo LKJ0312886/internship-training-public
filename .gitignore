@@ -1,0 +1,12 @@
+﻿# GitHub 上传安全规则
+**/.env
+**/*.db
+**/*.log
+**/__pycache__/
+**/.pytest_cache/
+**/.venv/
+**/venv/
+**/runtime/
+.DS_Store
+Thumbs.db
+**/*.err

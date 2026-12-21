@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 环境与密钥
+config/config.json
+config/models.json
+*.env
+.env
+
+# 数据（大文件不入库）
+data/raw/**/*.pdf
+data/cleaned/_mineru/
+
+# 数据库
+*.db
+backend/db/*.db
+
+# 系统
+.DS_Store
+Thumbs.db
+
+# GitHub 实训归档：纳入正式使用的单一数据集原始 PDF
+!data/raw/年报/贵州茅台_2023年年度报告.pdf

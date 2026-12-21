@@ -1,0 +1,32 @@
+{
+  "siliconflow": {
+    "api_key": "YOUR_SILICONFLOW_API_KEY",
+    "base_url": "https://api.siliconflow.cn/v1",
+    "chat_model": "deepseek-ai/DeepSeek-V4-Pro",
+    "embedding_model": "BAAI/bge-m3"
+  },
+  "deepseek_official": {
+    "api_key": "YOUR_DEEPSEEK_API_KEY",
+    "base_url": "https://api.deepseek.com/v1",
+    "chat_model": "deepseek-v4-pro"
+  },
+  "baidu_ocr": {
+    "api_key": "YOUR_BAIDU_OCR_API_KEY",
+    "secret_key": "YOUR_BAIDU_OCR_SECRET",
+    "endpoint": "https://aip.baidubce.com/rest/2.0/ocr/v1/general_basic"
+  },
+  "ragflow": {
+    "base_url": "http://localhost:9380",
+    "api_key": "YOUR_RAGFLOW_API_KEY",
+    "knowledge_bases": {
+      "A_small": "YOUR_DATASET_ID_A",
+      "B_medium": "YOUR_DATASET_ID_B",
+      "C_context": "YOUR_DATASET_ID_C"
+    },
+    "default_kb": "B_medium",
+    "top_k": 5
+  },
+  "db": {
+    "sqlite_path": "backend/db/fin_agent.db"
+  }
+}
